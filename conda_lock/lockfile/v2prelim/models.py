@@ -111,7 +111,7 @@ class Lockfile(StrictModel):
         # Resort the conda packages topologically
         final_package: list[LockedDependency] = []
         for platform in sorted(platforms):
-            from conda_lock.interfaces.vendored_conda import toposort
+            from conda.common.toposort import toposort
 
             # Add the remaining non-conda packages in the order in which they appeared.
             # Order the pip packages topologically ordered (might be not 100% perfect if they depend on

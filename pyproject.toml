@@ -177,10 +177,7 @@ drop = [
 ]
 substitute = [
     # simple substitution patch to fix conda.exports
-    { match = 'conda\.base\.context', replace = 'conda_lock.vendor.conda.base.context' },
     { match = '"pypoetry"', replace = '"pypoetry-conda-lock"' },
-    # Patch a syntax warning in conda_lock/_vendor/conda/_vendor/appdirs.py:82
-    # (invalid escape sequence '\D')
     { match = '  """Return full path to the user-shared data dir', replace = '  r"""Return full path to the user-shared data dir' },
     # Rapidfuzz is a dependency of cleo but is only used to suggest similar names
     # for CLI apps. We don't need this functionality in conda-lock, and removing
