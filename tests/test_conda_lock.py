@@ -74,7 +74,7 @@ from conda_lock.errors import (
     MissingEnvVarError,
     PlatformValidationError,
 )
-from conda_lock.interfaces.vendored_conda import MatchSpec
+from conda.models.match_spec import MatchSpec
 from conda_lock.invoke_conda import is_micromamba, reset_conda_pkgs_dir
 from conda_lock.lockfile import parse_conda_lock_file
 from conda_lock.lockfile.v2prelim.models import (
