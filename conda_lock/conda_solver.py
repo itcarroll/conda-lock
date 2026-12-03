@@ -24,6 +24,7 @@ from typing import (
 from urllib.parse import urlsplit, urlunsplit
 
 from conda.models.match_spec import MatchSpec
+from conda.models.records import PackageRecord
 from conda_lock.invoke_conda import (
     PathLike,
     _get_conda_flags,
@@ -132,6 +133,10 @@ def solve_conda(
 
     # extract dependencies from package plan
     planned = {}
+    package_record = {
+        i["name"]: PackageRecord.from_objects(i)
+        for i in dry_run_install["actions"]["FETCH"]
+    }
     for action in dry_run_install["actions"]["FETCH"]:
         dependency_specs: dict[str, list[MatchSpec]] = {}
         for dep in action.get("depends") or []:
@@ -145,6 +150,13 @@ def solve_conda(
                 if len(matchspecs) == 1
                 else MatchSpec.merge(matchspecs)[0]
             )
+            when = merged_matchspec.get("when")
+            if when:
+                when = MatchSpec(when)
+                when_action = package_record.get(when.name)
+                if when_action is None or not when.match(when_action):
+                    continue
+
             dependencies[name] = (
                 merged_matchspec.version.spec_str
                 if merged_matchspec.version is not None
