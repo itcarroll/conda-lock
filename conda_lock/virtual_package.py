@@ -22,7 +22,7 @@ from conda_lock.content_hash_types import (
     PlatformSubdirStr,
     SubdirMetadata,
 )
-from conda_lock.interfaces.vendored_conda import VersionOrder
+from conda.models.version import VersionOrder
 from conda_lock.models.channel import Channel
 from conda_lock.tempdir_manager import mkdtemp_with_cleanup
 

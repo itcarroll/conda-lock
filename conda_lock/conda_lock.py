@@ -3,7 +3,6 @@ Somewhat hacky solution to create conda lock files.
 """
 
 import datetime
-import importlib.util
 import itertools
 import logging
 import os
@@ -17,7 +16,9 @@ import tempfile
 from collections.abc import Generator, Sequence, Set
 from contextlib import contextmanager
 from functools import partial
+from importlib import import_module
 from importlib.metadata import distribution
+from importlib.util import find_spec, module_from_spec, spec_from_file_location
 from types import TracebackType
 from typing import Any, Literal, TypeAlias
 from urllib.parse import urlsplit
@@ -28,6 +29,21 @@ import yaml.error
 
 from ensureconda.api import ensureconda
 from ensureconda.resolve import platform_subdir
+
+if not find_spec("conda"):
+    vendor_spec = find_spec("conda_lock._vendor.conda")
+    spec = spec_from_file_location(
+        "conda",
+        vendor_spec.origin,
+        submodule_search_locations=list(vendor_spec.submodule_search_locations),
+    )
+    module = module_from_spec(spec)
+    sys.modules["conda"] = module
+    try:
+        spec.loader.exec_module(module)
+    except BaseException:
+        sys.modules.pop("conda", None)
+        raise
 
 from conda_lock import tempdir_manager
 from conda_lock.click_helpers import OrderedGroup
@@ -919,7 +935,7 @@ def create_lockfile_from_spec(
         MetadataOption.GitUserName,
         MetadataOption.GitSha,
     }:
-        if not importlib.util.find_spec("git"):
+        if not find_spec("git"):
             raise RuntimeError(
                 "The GitPython package is required to read Git metadata."
             )
