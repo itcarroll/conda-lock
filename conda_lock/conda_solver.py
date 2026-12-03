@@ -23,7 +23,7 @@ from typing import (
 )
 from urllib.parse import urlsplit, urlunsplit
 
-from conda_lock.interfaces.vendored_conda import MatchSpec
+from conda.models.match_spec import MatchSpec
 from conda_lock.invoke_conda import (
     PathLike,
     _get_conda_flags,
