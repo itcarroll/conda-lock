@@ -29,6 +29,7 @@ import yaml
 
 from click.testing import CliRunner
 from click.testing import Result as CliResult
+from conda.models.match_spec import MatchSpec
 from ensureconda.resolve import platform_subdir
 from flaky import flaky
 from freezegun import freeze_time
@@ -74,7 +75,6 @@ from conda_lock.errors import (
     MissingEnvVarError,
     PlatformValidationError,
 )
-from conda_lock.interfaces.vendored_conda import MatchSpec
 from conda_lock.invoke_conda import is_micromamba, reset_conda_pkgs_dir
 from conda_lock.lockfile import parse_conda_lock_file
 from conda_lock.lockfile.v2prelim.models import (

@@ -1,5 +1,6 @@
-from conda_lock._vendor.conda.models.channel import Channel
-from conda_lock._vendor.conda.models.match_spec import MatchSpec
+from conda.models.channel import Channel
+from conda.models.match_spec import MatchSpec
+
 from conda_lock.models.lock_spec import VersionedDependency
 
 

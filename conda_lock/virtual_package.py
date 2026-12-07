@@ -13,6 +13,7 @@ from typing import (
     TypeAlias,
 )
 
+from conda.models.version import VersionOrder
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from conda_lock.content_hash_types import (
@@ -22,7 +23,6 @@ from conda_lock.content_hash_types import (
     PlatformSubdirStr,
     SubdirMetadata,
 )
-from conda_lock.interfaces.vendored_conda import VersionOrder
 from conda_lock.models.channel import Channel
 from conda_lock.tempdir_manager import mkdtemp_with_cleanup
 
