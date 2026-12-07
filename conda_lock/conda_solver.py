@@ -24,6 +24,7 @@ from typing import (
 from urllib.parse import urlsplit, urlunsplit
 
 from conda.models.match_spec import MatchSpec
+from conda.models.records import PackageRecord
 
 from conda_lock.invoke_conda import (
     PathLike,
@@ -43,30 +44,23 @@ from conda_lock.tempdir_manager import temporary_directory
 logger = logging.getLogger(__name__)
 
 
-def _to_match_spec(
-    conda_dep_name: str,
-    conda_version: str | None,
-    build: str | None,
-    conda_channel: str | None,
-) -> str:
-    kwargs = dict(name=conda_dep_name)
-    if conda_version:
-        kwargs["version"] = conda_version
-    if build:
-        kwargs["build"] = build
-        if "version" not in kwargs:
-            kwargs["version"] = "*"
-    if conda_channel:
-        kwargs["channel"] = conda_channel
+def _to_match_spec(dep: VersionedDependency) -> tuple[str, MatchSpec]:
+    kwargs = dep.model_dump(include=set(MatchSpec.FIELD_NAMES), exclude_none=True)
+    if "build" in kwargs and "version" not in kwargs:
+        kwargs["version"] = "*"
+    if dep.conda_channel:
+        kwargs["channel"] = dep.conda_channel
+    if not kwargs["extras"]:
+        kwargs.pop("extras")
 
     ms = MatchSpec(**kwargs)  # pyright: ignore[reportArgumentType]
     # Since MatchSpec doesn't round trip to the cli well
-    if conda_channel:
-        # this will return "channel_name::package_name"
-        return str(ms)
+    if "channel" in kwargs or "extras" in kwargs:
+        # this will return "channel_name::package_name[extras]"
+        return str(ms), ms
     else:
-        # this will return only "package_name" even if there's a channel in the kwargs
-        return ms.conda_build_form()
+        # this will return only "package_name" even if there's a channel or extras in the kwargs
+        return ms.conda_build_form(), ms
 
 
 def extract_json_object(proc_stdout: str) -> str:
@@ -105,11 +99,18 @@ def solve_conda(
 
     """
 
-    conda_specs = [
-        _to_match_spec(dep.name, dep.version, dep.build, dep.conda_channel)
+    def check_condition_against_planned(when: str) -> bool:
+        ms = MatchSpec(when)  # pyright: ignore[reportArgumentType]
+        action = repodata.get(ms.name)
+        if action is None or not ms.match(action):
+            return True
+        return False
+
+    conda_specs = dict(
+        _to_match_spec(dep)
         for dep in specs.values()
         if isinstance(dep, VersionedDependency) and dep.manager == "conda"
-    ]
+    )
     conda_locked = {dep.name: dep for dep in locked.values() if dep.manager == "conda"}
     to_update = set(update).intersection(conda_locked)
 
@@ -118,7 +119,7 @@ def solve_conda(
             conda=conda,
             platform=platform,
             channels=channels,
-            specs=conda_specs,
+            specs=list(conda_specs),
             locked=conda_locked,
             update=list(to_update),
         )
@@ -127,37 +128,63 @@ def solve_conda(
             conda=conda,
             platform=platform,
             channels=channels,
-            specs=conda_specs,
+            specs=list(conda_specs),
         )
     logging.debug("dry_run_install:\n%s", dry_run_install)
 
-    # extract dependencies from package plan
-    planned = {}
-    for action in dry_run_install["actions"]["FETCH"]:
-        dependency_specs: dict[str, list[MatchSpec]] = {}
-        for dep in action.get("depends") or []:
+    # repodata mapping for package plan
+    repodata = {
+        action["name"]: PackageRecord.from_objects(action)
+        for action in dry_run_install["actions"]["FETCH"]
+    }
+
+    # extract dependencies from planned package repodata and requested extras
+    dependencies: dict[str, tuple[MatchSpec, ...]] = {}
+    todo: list[PackageRecord | MatchSpec] = list(repodata.values())
+    for matchspec in conda_specs.values():
+        when = matchspec.get("when")
+        if when and check_condition_against_planned(when):
+            continue
+        extras = matchspec.get("extras")
+        if not extras:
+            continue
+        todo.append(matchspec)
+    while todo:
+        package = todo.pop(0)
+        extras = package.get("extras") or ()  # nb. do not get "extra_depends"
+        action = repodata[package.name]
+        action_deps = action.get("depends") or ()
+        extras_deps = action.get("extra_depends") or {}
+        for name in extras:
+            try:
+                action_deps += extras_deps[name]
+            except KeyError:
+                logger.warning(
+                    f"The package providing {package.name!r} provides no extra {name!r}."
+                )
+
+        dependency_specs: list[MatchSpec] = []
+        for dep in action_deps:
             matchspec = MatchSpec(dep)  # pyright: ignore[reportArgumentType]
-            dependency_specs.setdefault(matchspec.name, []).append(matchspec)
+            when = matchspec.get("when")
+            if when and check_condition_against_planned(when):
+                continue
+            if matchspec.get("extras"):
+                todo.append(matchspec)
+            dependency_specs.append(matchspec)
+        dependency_specs.extend(dependencies.get(package.name, []))
+        dependencies[package.name] = MatchSpec.merge(dependency_specs)
 
-        dependencies = {}
-        for name, matchspecs in dependency_specs.items():
-            merged_matchspec = (
-                matchspecs[0]
-                if len(matchspecs) == 1
-                else MatchSpec.merge(matchspecs)[0]
-            )
-            dependencies[name] = (
-                merged_matchspec.version.spec_str
-                if merged_matchspec.version is not None
-                else ""
-            )
-
+    # convert PackageRecord to LockedDependency
+    planned: dict[str, LockedDependency] = {}
+    for name, deps in dependencies.items():
+        action = repodata[name]
         locked_dependency = LockedDependency(
             name=action["name"],
             version=action["version"],
             manager="conda",
             platform=platform,
-            dependencies=dependencies,
+            dependencies={dep.name: str(dep.version or "") for dep in deps},
             # TODO: Normalize URL here and inject env vars
             url=normalize_url_with_placeholders(action["url"], channels=channels),
             # NB: virtual packages may have no hash
