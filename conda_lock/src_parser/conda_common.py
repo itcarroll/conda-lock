@@ -25,7 +25,7 @@ def conda_spec_to_versioned_dep(spec: str, category: str) -> VersionedDependency
         version=ms.get("version") or "",
         manager="conda",
         category=category,
-        extras=[],
+        extras=ms.get("extras") or [],
         build=ms.get("build"),
         conda_channel=channel_str,
     )
