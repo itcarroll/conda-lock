@@ -39,13 +39,12 @@ from posixpath import expandvars
 from typing import Any
 from urllib.parse import unquote, urlparse, urlunparse
 
-from pydantic import BaseModel, ConfigDict
-from typing_extensions import override
-
-from conda_lock._vendor.conda.common.url import (
+from conda.common.url import (
     mask_anaconda_token,
     split_anaconda_token,
 )
+from pydantic import BaseModel, ConfigDict
+from typing_extensions import override
 
 
 logger = logging.getLogger(__name__)

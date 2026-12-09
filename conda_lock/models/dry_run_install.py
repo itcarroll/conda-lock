@@ -1,4 +1,4 @@
-from typing import TypedDict
+from typing import NotRequired, TypedDict
 
 
 class FetchAction(TypedDict):
@@ -10,6 +10,7 @@ class FetchAction(TypedDict):
     channel: str
     constrains: list[str] | None
     depends: list[str] | None
+    extra_depends: NotRequired[dict[str, list[str]]]
     fn: str
     md5: str
     sha256: str | None

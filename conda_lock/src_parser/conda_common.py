@@ -1,5 +1,6 @@
-from conda_lock._vendor.conda.models.channel import Channel
-from conda_lock._vendor.conda.models.match_spec import MatchSpec
+from conda.models.channel import Channel
+from conda.models.match_spec import MatchSpec
+
 from conda_lock.models.lock_spec import VersionedDependency
 
 
@@ -24,7 +25,7 @@ def conda_spec_to_versioned_dep(spec: str, category: str) -> VersionedDependency
         version=ms.get("version") or "",
         manager="conda",
         category=category,
-        extras=[],
+        extras=ms.get("extras") or [],
         build=ms.get("build"),
         conda_channel=channel_str,
     )
