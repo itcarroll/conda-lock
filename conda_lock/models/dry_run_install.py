@@ -12,7 +12,7 @@ class FetchAction(TypedDict):
     depends: list[str] | None
     extra_depends: NotRequired[dict[str, list[str]]]
     fn: str
-    md5: str
+    md5: str | None
     sha256: str | None
     name: str
     subdir: str

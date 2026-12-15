@@ -67,8 +67,12 @@ class BaseLockedDependency(StrictModel):
     @field_validator("hash")
     @classmethod
     def validate_hash(cls, v: HashModel, info: ValidationInfo) -> HashModel:
-        if (info.data["manager"] == "conda") and (v.md5 is None):
-            raise ValueError("conda package hashes must use MD5")
+        if (
+            info.data["manager"] == "conda"
+            and not info.data["name"].startswith("__")
+            and not (v.md5 or v.sha256)
+        ):
+            raise ValueError("conda package hashes must use MD5 or SHA-256")
         return v
 
     @field_validator("url")
@@ -98,9 +102,9 @@ class BaseLockedDependency(StrictModel):
         """
         if self.manager != "conda":
             raise ValueError("Only conda packages can be converted to FETCH actions")
-        if self.hash.md5 is None:
+        if self.hash.md5 is None and self.hash.sha256 is None:
             raise RuntimeError(
-                "Conda packages are already validated to have an MD5 hash"
+                "Conda packages are already validated to have an MD5 or SHA256 hash"
             )
         # Parse the stored URL
         parts = urlsplit(self.url)
