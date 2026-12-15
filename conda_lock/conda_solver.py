@@ -161,7 +161,7 @@ def solve_conda(
             url=normalize_url_with_placeholders(action["url"], channels=channels),
             # NB: virtual packages may have no hash
             hash=HashModel(
-                md5=action["md5"] if "md5" in action else "",
+                md5=action.get("md5"),
                 sha256=action.get("sha256"),
             ),
         )

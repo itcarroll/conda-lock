@@ -685,7 +685,11 @@ def render_lockfile_for_platform(  # noqa: C901
     ) -> str:
         if direct:
             # inject the environment variables in here
-            return posixpath.expandvars(f"{spec.url}#{spec.hash.md5}")
+            if spec.hash.md5:
+                url = f"{spec.url}#{spec.hash.md5}"
+            else:
+                url = f"{spec.url}#sha256:{spec.hash.sha256}"
+            return posixpath.expandvars(url)
         else:
             path = pathlib.Path(urlsplit(spec.url).path)
             while path.suffix in {".tar", ".bz2", ".gz", ".conda"}:

@@ -11,7 +11,7 @@ class FetchAction(TypedDict):
     constrains: list[str] | None
     depends: list[str] | None
     fn: str
-    md5: str
+    md5: str | None
     sha256: str | None
     name: str
     subdir: str
