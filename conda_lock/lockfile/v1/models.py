@@ -67,7 +67,11 @@ class BaseLockedDependency(StrictModel):
     @field_validator("hash")
     @classmethod
     def validate_hash(cls, v: HashModel, info: ValidationInfo) -> HashModel:
-        if info.data["manager"] == "conda" and v.md5 is None and v.sha256 is None:
+        if (
+            info.data["manager"] == "conda"
+            and not info.data["name"].startswith("__")
+            and not (v.md5 or v.sha256)
+        ):
             raise ValueError("conda package hashes must use MD5 or SHA-256")
         return v
 
